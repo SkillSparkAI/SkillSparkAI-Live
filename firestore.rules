@@ -1,0 +1,95 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - uid: string (required)
+    //   - name: string (optional, max 100 chars)
+    //   - email: string (required)
+    //   - xp: number (required, >= 0)
+    //   - level: number (required, >= 1)
+    //   - streak: number (required, >= 0)
+    //   - lastActiveDate: string (optional, ISO date)
+    //   - isPremium: boolean (required)
+    //   - dailyGenerations: number (required, >= 0)
+    //   - lastGenerationDate: string (optional, ISO date)
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == request.auth.uid;
+    }
+    function uidNotModified() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == resource.data.uid;
+    }
+    function hasRequiredFields() {
+      return request.resource.data.keys().hasAll(['uid', 'email', 'xp', 'level', 'streak', 'isPremium', 'dailyGenerations']);
+    }
+    function isValidUser(data) {
+      return data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() > 0 && data.email.size() <= 256 &&
+             data.xp is number && data.xp >= 0 &&
+             data.level is number && data.level >= 1 &&
+             data.streak is number && data.streak >= 0 &&
+             data.isPremium is bool &&
+             data.dailyGenerations is number && data.dailyGenerations >= 0 &&
+             (!('name' in data) || (data.name is string && data.name.size() <= 100)) &&
+             (!('lastActiveDate' in data) || (data.lastActiveDate is string && data.lastActiveDate.size() <= 30)) &&
+             (!('lastGenerationDate' in data) || (data.lastGenerationDate is string && data.lastGenerationDate.size() <= 30)) &&
+             (!('earnings' in data) || (data.earnings is number && data.earnings >= 0));
+    }
+
+    function isValidMarketplaceCourse(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+             data.creatorId is string && data.creatorId == request.auth.uid &&
+             data.creatorName is string && data.creatorName.size() > 0 && data.creatorName.size() <= 100 &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             data.description is string && data.description.size() > 0 && data.description.size() <= 5000 &&
+             data.price is number && data.price >= 0 &&
+             data.contentUrl is string && data.contentUrl.size() > 0 && data.contentUrl.size() <= 1000 &&
+             data.createdAt is string && data.createdAt.size() <= 30;
+    }
+
+    function isValidPurchase(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+             data.courseId is string && data.courseId.size() > 0 && data.courseId.size() <= 128 &&
+             data.buyerId is string && data.buyerId == request.auth.uid &&
+             data.creatorId is string && data.creatorId.size() > 0 && data.creatorId.size() <= 128 &&
+             data.pricePaid is number && data.pricePaid >= 0 &&
+             data.platformFee is number && data.platformFee >= 0 &&
+             data.creatorEarnings is number && data.creatorEarnings >= 0 &&
+             data.purchasedAt is string && data.purchasedAt.size() <= 30;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && hasRequiredFields() && isValidUser(request.resource.data) && uidUnchanged();
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && uidNotModified();
+      allow delete: if false;
+    }
+
+    match /marketplace_courses/{courseId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && isValidMarketplaceCourse(request.resource.data);
+      allow update: if isAuthenticated() && resource.data.creatorId == request.auth.uid && isValidMarketplaceCourse(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.creatorId == request.auth.uid;
+    }
+
+    match /purchases/{purchaseId} {
+      allow read: if isAuthenticated() && (resource.data.buyerId == request.auth.uid || resource.data.creatorId == request.auth.uid);
+      allow create: if isAuthenticated() && isValidPurchase(request.resource.data);
+      allow update: if false; // Purchases should be immutable
+      allow delete: if false;
+    }
+  }
+}

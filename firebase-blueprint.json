@@ -1,0 +1,69 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and progress data",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "xp": { "type": "number" },
+        "level": { "type": "number" },
+        "streak": { "type": "number" },
+        "lastActiveDate": { "type": "string" },
+        "isPremium": { "type": "boolean" },
+        "dailyGenerations": { "type": "number" },
+        "lastGenerationDate": { "type": "string" },
+        "earnings": { "type": "number" }
+      },
+      "required": ["uid", "email", "xp", "level", "streak", "isPremium", "dailyGenerations"]
+    },
+    "MarketplaceCourse": {
+      "title": "Marketplace Course",
+      "description": "A course uploaded by a user to sell on the marketplace",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "creatorId": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "price": { "type": "number" },
+        "contentUrl": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "creatorId", "creatorName", "title", "description", "price", "contentUrl", "createdAt"]
+    },
+    "Purchase": {
+      "title": "Purchase",
+      "description": "A record of a user buying a marketplace course",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "courseId": { "type": "string" },
+        "buyerId": { "type": "string" },
+        "creatorId": { "type": "string" },
+        "pricePaid": { "type": "number" },
+        "platformFee": { "type": "number" },
+        "creatorEarnings": { "type": "number" },
+        "purchasedAt": { "type": "string" }
+      },
+      "required": ["id", "courseId", "buyerId", "creatorId", "pricePaid", "platformFee", "creatorEarnings", "purchasedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Stores user progress, premium status, and daily limits."
+    },
+    "/marketplace_courses/{courseId}": {
+      "schema": { "$ref": "#/entities/MarketplaceCourse" },
+      "description": "Stores courses uploaded by users for sale."
+    },
+    "/purchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/Purchase" },
+      "description": "Stores records of course purchases."
+    }
+  }
+}
